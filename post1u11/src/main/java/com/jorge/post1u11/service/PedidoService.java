@@ -1,59 +1,51 @@
 package com.jorge.post1u11.service;
 
 import com.jorge.post1u11.entity.Pedido;
-import com.jorge.post1u11.entity.Producto;
 import com.jorge.post1u11.repository.PedidoRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.jorge.post1u11.valueobject.DatosCliente;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 @Service
 public class PedidoService {
 
-    @Autowired
-    private PedidoRepository repo;
+    private final PedidoRepository repo;
+    private final NotificacionService notificacion;
 
-    public String procesarPedido(Long clienteId, String clienteNombre,
-                                 String clienteEmail, String clienteTelefono,
-                                 String clienteDireccion, String clienteCiudad,
-                                 String clienteCodigoPostal, List<Long> productosIds,
-                                 List<Integer> cantidades, String metodoPago,
-                                 boolean esUrgente, String codigoDescuento) {
+    public PedidoService(PedidoRepository repo,
+                         NotificacionService notificacion) {
 
-        if (clienteId == null || clienteNombre == null
-                || clienteNombre.isBlank() || clienteEmail == null
-                || !clienteEmail.contains("@")) {
-            return "ERROR_CLIENTE";
+        this.repo = repo;
+        this.notificacion = notificacion;
+    }
+
+    public String procesarPedido(DatosCliente cliente,
+                                 double total,
+                                 boolean urgente,
+                                 String descuento) {
+
+        double totalFinal = aplicarDescuento(total, descuento);
+
+        notificacion.notificarPedido(cliente, urgente);
+
+        return persistirPedido(cliente, totalFinal);
+    }
+
+    private double aplicarDescuento(double total, String descuento) {
+
+        if ("VIP10".equals(descuento)) {
+            return total * 0.90;
         }
 
-        double total = 0;
-
-        for (int i = 0; i < productosIds.size(); i++) {
-
-            Producto p = repo.findProductoById(productosIds.get(i));
-
-            if (p == null) {
-                return "ERROR_PRODUCTO";
-            }
-
-            total += p.getPrecio() * cantidades.get(i);
+        if ("NEW20".equals(descuento)) {
+            return total * 0.80;
         }
 
-        if (codigoDescuento != null && codigoDescuento.equals("VIP10")) {
+        return total;
+    }
 
-            total = total * 0.90;
+    private String persistirPedido(DatosCliente cliente, double total) {
 
-        } else if (codigoDescuento != null
-                && codigoDescuento.equals("NEW20")) {
-
-            total = total * 0.80;
-        }
-
-        System.out.println("Enviando email a: " + clienteEmail);
-        System.out.println("Pedido urgente: " + esUrgente);
-
-        Pedido pedido = new Pedido(clienteId, clienteNombre, total);
+        Pedido pedido = new Pedido(1L, cliente.getNombre(), total);
 
         return "OK_" + repo.save(pedido).getId();
     }
